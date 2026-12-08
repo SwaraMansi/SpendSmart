@@ -61,11 +61,10 @@ From the project directory, ensure the workbook is at `data/online_retail_II.xls
 
 ```powershell
 python -m pip install -r requirements.txt
-python make_data.py
 streamlit run app.py
 ```
 
-The synthetic generator creates `spendsmart.db` with a `businesses` table. The first dashboard load imports and cleans the workbook into `retail_transactions`; that import is reused while the workbook file remains unchanged. To import the workbook from the command line and print the removal counts, run:
+The app automatically creates `spendsmart.db` with 500 seeded synthetic businesses if the `businesses` table is missing. You can also generate or recreate that table manually with `python make_data.py`. The first dashboard load imports and cleans the workbook into `retail_transactions`; that import is reused while the workbook file remains unchanged. To import the workbook from the command line and print the removal counts, run:
 
 ```powershell
 python retail_analysis.py
@@ -79,7 +78,7 @@ python retail_analysis.py
 python -m pytest
 ```
 
-Tests cover the synthetic SQL filters and totals, p-value edge cases, retail cleaning rules, and SQL customer/revenue summaries.
+Tests cover synthetic database initialization, SQL filters and totals, p-value edge cases, retail cleaning rules, and SQL customer/revenue summaries.
 
 ## Limitations
 

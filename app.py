@@ -6,12 +6,15 @@ import pandas as pd
 import streamlit as st
 
 from analytics import biggest_funnel_drop, p_value, run_queries, target_segment
+from make_data import ensure_database
 from retail_analysis import load_transactions, run_retail_queries
 
 
 PROJECT_DIR = Path(__file__).parent
 DATABASE_PATH = PROJECT_DIR / "spendsmart.db"
 WORKBOOK_PATH = PROJECT_DIR / "data" / "online_retail_II.xlsx"
+
+ensure_database(DATABASE_PATH)
 
 st.set_page_config(
     page_title="SpendSmart | Business insights",
