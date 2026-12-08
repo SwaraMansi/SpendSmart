@@ -37,11 +37,4 @@ python -m pytest
 
 The workbook is UCI Machine Learning Repository's **Online Retail II** dataset by Daqing Chen (2012): [dataset record](https://doi.org/10.24432/C5CG6D). It is licensed under [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/). The dashboard uses the workbook's two sheets and applies the cleaning rules below.
 
-## Limitations
 
-- The 500 businesses and outcomes are synthetic, generated with a fixed random seed. The generator intentionally gives group B a higher submission probability; this is a demonstration input, not evidence that a shorter form works in practice.
-- The p-value uses a normal-approximation two-proportion z-test. Its result depends on test assumptions and sample size; it is not a measure of business value or causation.
-- No real user data, eligibility rules, deployment controls, or user research are included. The proposed pre-application eligibility check in the PRD is an **untested idea**.
-- Spend tiers are based on relative rank, not business-defined thresholds; equal spend values can be split across tier boundaries.
-- Online Retail II describes a particular retailer during 2009–2011; it is historical, not representative of current or other businesses, and is not connected to the synthetic data.
-- The real-data analysis removes rows without a customer ID, cancelled invoice IDs starting with `C`, non-positive quantities or prices, and exact duplicates. Segment revenue and monthly revenue therefore describe only the remaining rows. Revenue is calculated as `Quantity × Price` in the source currency (GBP); this is not profit and includes no additional adjustments.
