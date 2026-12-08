@@ -1,0 +1,4 @@
+spendsmart.db
+__pycache__/
+.pytest_cache/
+data/*.xlsx
