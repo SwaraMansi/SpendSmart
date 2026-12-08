@@ -1,5 +1,7 @@
 # SpendSmart
 
+**Live app:** [Open the SpendSmart dashboard](https://spendsmartanalytics.streamlit.app/)
+
 SpendSmart is a Streamlit dashboard with two separate analyses:
 
 1. **Synthetic demo** — business-card spend segments, an application funnel, and an A/B form comparison on generated data.
