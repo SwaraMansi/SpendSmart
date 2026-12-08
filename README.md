@@ -80,12 +80,3 @@ python -m pytest
 ```
 
 Tests cover the synthetic SQL filters and totals, p-value edge cases, retail cleaning rules, and SQL customer/revenue summaries.
-
-## Limitations
-
-- Synthetic results use a fixed seed, and the generator deliberately gives group B a higher submission probability. They do not predict or prove real-world outcomes.
-- The A/B p-value uses a normal-approximation two-proportion z-test. Its assumptions and sample size matter; statistical significance does not measure business value or causality.
-- Spend tiers are relative thirds based on customer spend, not fixed business-defined thresholds; customers with equal spend can fall on different tier boundaries.
-- Online Retail II is historical data from one retailer (2009–2011), not representative of current customers or other businesses.
-- Revenue is calculated as `Quantity × Price` after cleaning. It is not profit and has no additional tax, cost, or discount adjustments.
-- No production authentication, persistent hosting database, or real-time data pipeline is included.
