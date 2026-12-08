@@ -2,7 +2,7 @@ import sqlite3
 
 import pytest
 
-from analytics import p_value, run_queries
+from analytics import p_value, proportion_difference_ci, run_queries
 
 
 @pytest.fixture
@@ -68,3 +68,20 @@ def test_p_value_handles_missing_or_zero_variance_samples():
 def test_p_value_rejects_invalid_counts():
     with pytest.raises(ValueError):
         p_value(11, 10, 0, 10)
+
+
+def test_proportion_difference_ci_contains_small_observed_difference():
+    interval = proportion_difference_ci(50, 100, 60, 100)
+
+    assert interval is not None
+    assert interval[0] < 0
+    assert interval[0] < 0.1 < interval[1]
+
+
+def test_proportion_difference_ci_handles_zero_samples_and_boundary_rates():
+    assert proportion_difference_ci(0, 0, 1, 10) is None
+
+    interval = proportion_difference_ci(10, 10, 10, 10)
+
+    assert interval is not None
+    assert interval[0] < 0 < interval[1]

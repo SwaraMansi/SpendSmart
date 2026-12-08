@@ -122,4 +122,43 @@ def test_retail_sql_calculates_customer_metrics_and_revenue():
     assert results["segments"]["customers"].sum() == 2
     assert results["segments"]["revenue_share_pct"].sum() == 100
     assert results["monthly_revenue"]["revenue_gbp"].sum() == 18
+    assert results["monthly_revenue_by_year"]["revenue_gbp"].sum() == 18
+    january_cohort = results["cohort_retention"].query("month_number == 0")
+    assert january_cohort["retention_pct"].tolist() == [100.0, 100.0]
+    connection.close()
+
+
+def test_cohort_retention_includes_zero_repeat_purchase_months():
+    connection = sqlite3.connect(":memory:")
+    connection.execute(
+        """
+        CREATE TABLE retail_transactions (
+            invoice TEXT,
+            quantity INTEGER,
+            price REAL,
+            invoice_date TEXT,
+            customer_id INTEGER
+        )
+        """
+    )
+    connection.executemany(
+        "INSERT INTO retail_transactions VALUES (?, ?, ?, ?, ?)",
+        [
+            ("1001", 1, 1, "2010-01-05", 1),
+            ("1002", 1, 1, "2010-03-05", 1),
+            ("1003", 1, 1, "2010-01-20", 2),
+            ("1004", 1, 1, "2010-02-20", 2),
+            ("1005", 1, 1, "2010-02-20", 3),
+        ],
+    )
+
+    cohorts = run_retail_queries(connection)["cohort_retention"]
+    february_cohort_march = cohorts[
+        (cohorts["cohort_month"] == "2010-02-01")
+        & (cohorts["month_number"] == 1)
+    ].iloc[0]
+
+    assert february_cohort_march["active_customers"] == 0
+    assert february_cohort_march["cohort_customers"] == 1
+    assert february_cohort_march["retention_pct"] == 0
     connection.close()

@@ -1,11 +1,19 @@
+import calendar
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 import altair as alt
 import pandas as pd
 import streamlit as st
 
-from analytics import biggest_funnel_drop, p_value, run_queries, target_segment
+from analytics import (
+    biggest_funnel_drop,
+    proportion_difference_ci,
+    p_value,
+    run_queries,
+    target_segment,
+)
 from make_data import ensure_database
 from retail_analysis import download_workbook, load_transactions, run_retail_queries
 
@@ -208,7 +216,7 @@ with synthetic_tab:
         """,
         unsafe_allow_html=True,
     )
-    with sqlite3.connect(DATABASE_PATH) as connection:
+    with closing(sqlite3.connect(DATABASE_PATH)) as connection:
         industries = pd.read_sql_query(
             "SELECT DISTINCT industry FROM businesses ORDER BY industry",
             connection,
@@ -241,6 +249,12 @@ with synthetic_tab:
             int(group_b["submitted"]),
             int(group_b["started"]),
         )
+        confidence_interval = proportion_difference_ci(
+            int(group_a["submitted"]),
+            int(group_a["started"]),
+            int(group_b["submitted"]),
+            int(group_b["started"]),
+        )
         submit_gap = (
             group_b["submit_pct"] - group_a["submit_pct"]
             if pd.notna(group_a["submit_pct"]) and pd.notna(group_b["submit_pct"])
@@ -248,6 +262,7 @@ with synthetic_tab:
         )
     else:
         p = None
+        confidence_interval = None
         submit_gap = None
 
     metric_columns = st.columns(4)
@@ -481,6 +496,14 @@ with synthetic_tab:
                         "not show business impact."
                     ),
                 )
+            if confidence_interval is not None:
+                st.caption(
+                    "Approx. 95% CI for B - A (Newcombe/Wilson): "
+                    f"{confidence_interval[0] * 100:+.1f} to "
+                    f"{confidence_interval[1] * 100:+.1f} percentage points. "
+                    "If the interval includes 0, the data are compatible with "
+                    "no rate difference."
+                )
     st.caption(
         "Synthetic results demonstrate analysis only; they are not evidence "
         "of real-world business impact."
@@ -525,12 +548,14 @@ with retail_tab:
                     workbook_stat.st_mtime_ns,
                     workbook_stat.st_size,
                 )
-            with sqlite3.connect(DATABASE_PATH) as connection:
+            with closing(sqlite3.connect(DATABASE_PATH)) as connection:
                 results = run_retail_queries(connection)
 
             segment_summary = results["segments"]
             customer_metrics = results["customers"]
             monthly_revenue = results["monthly_revenue"]
+            yearly_revenue = results["monthly_revenue_by_year"]
+            cohort_retention = results["cohort_retention"]
             total_revenue = (
                 float(segment_summary["revenue_gbp"].sum())
                 if not segment_summary.empty
@@ -699,6 +724,122 @@ with retail_tab:
                         hide_index=True,
                         width="stretch",
                     )
+
+            st.divider()
+            st.subheader("Year-over-year monthly revenue")
+            st.markdown(
+                '<p class="section-note">Compare each calendar month across years; '
+                "the first and last years in the source period may be partial.</p>",
+                unsafe_allow_html=True,
+            )
+            if yearly_revenue.empty:
+                st.info("No year-over-year revenue to display.")
+            else:
+                yearly_data = yearly_revenue.copy()
+                yearly_data["month"] = yearly_data["month_number"].map(
+                    lambda month: calendar.month_abbr[int(month)]
+                )
+                month_order = list(calendar.month_abbr)[1:]
+                yearly_chart = (
+                    alt.Chart(yearly_data)
+                    .mark_line(point=True, strokeWidth=2.5)
+                    .encode(
+                        x=alt.X(
+                            "month:N",
+                            sort=month_order,
+                            title="Month",
+                            axis=alt.Axis(labelAngle=0),
+                        ),
+                        y=alt.Y(
+                            "revenue_gbp:Q",
+                            title="Revenue (GBP)",
+                            axis=alt.Axis(format="~s"),
+                        ),
+                        color=alt.Color(
+                            "year:N",
+                            title="Year",
+                            scale=alt.Scale(scheme="tableau10"),
+                        ),
+                        tooltip=[
+                            alt.Tooltip("year:O", title="Year"),
+                            alt.Tooltip("month:N", title="Month"),
+                            alt.Tooltip(
+                                "revenue_gbp:Q",
+                                title="Revenue (GBP)",
+                                format=",.2f",
+                            ),
+                        ],
+                    )
+                    .properties(height=300)
+                )
+                st.altair_chart(chart_theme(yearly_chart), width="stretch")
+
+            st.divider()
+            st.subheader("Customer cohort retention")
+            st.markdown(
+                '<p class="section-note">Each row groups customers by their first '
+                "purchase month. Month 0 is their first month; later cells show the "
+                "percentage who purchased again.</p>",
+                unsafe_allow_html=True,
+            )
+            if cohort_retention.empty:
+                st.info("Not enough transaction history to calculate retention.")
+            else:
+                cohort_data = cohort_retention.copy()
+                cohort_data["cohort_label"] = pd.to_datetime(
+                    cohort_data["cohort_month"]
+                ).dt.strftime("%b %Y")
+                cohort_order = (
+                    cohort_data[["cohort_month", "cohort_label"]]
+                    .drop_duplicates()
+                    .sort_values("cohort_month")["cohort_label"]
+                    .tolist()
+                )
+                cohort_chart = (
+                    alt.Chart(cohort_data)
+                    .mark_rect(stroke="white", strokeWidth=1)
+                    .encode(
+                        x=alt.X(
+                            "month_number:O",
+                            title="Months since first purchase",
+                            axis=alt.Axis(labelAngle=0),
+                        ),
+                        y=alt.Y(
+                            "cohort_label:N",
+                            title="First purchase month",
+                            sort=list(reversed(cohort_order)),
+                        ),
+                        color=alt.Color(
+                            "retention_pct:Q",
+                            title="Returning customers (%)",
+                            scale=alt.Scale(
+                                domain=[0, 100],
+                                range=["#F1F5F9", "#B7E3D8", "#0E9F8A", "#14532D"],
+                            ),
+                        ),
+                        tooltip=[
+                            alt.Tooltip("cohort_label:N", title="Cohort"),
+                            alt.Tooltip("month_number:O", title="Month number"),
+                            alt.Tooltip(
+                                "active_customers:Q",
+                                title="Active customers",
+                                format=",",
+                            ),
+                            alt.Tooltip(
+                                "cohort_customers:Q",
+                                title="Customers in cohort",
+                                format=",",
+                            ),
+                            alt.Tooltip(
+                                "retention_pct:Q",
+                                title="Retention (%)",
+                                format=".1f",
+                            ),
+                        ],
+                    )
+                    .properties(height=max(300, min(600, len(cohort_order) * 22)))
+                )
+                st.altair_chart(chart_theme(cohort_chart), width="stretch")
 
             with st.expander("Customer-level metrics", expanded=False):
                 st.dataframe(

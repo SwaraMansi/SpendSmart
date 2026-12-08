@@ -23,10 +23,14 @@ def run_queries(connection, industry: Optional[str] = None):
     }
 
 
-def p_value(x1: int, n1: int, x2: int, n2: int) -> Optional[float]:
-    """Return a two-sided, pooled two-proportion z-test p-value."""
+def _validate_counts(x1: int, n1: int, x2: int, n2: int) -> None:
     if n1 < 0 or n2 < 0 or x1 < 0 or x2 < 0 or x1 > n1 or x2 > n2:
         raise ValueError("Counts must satisfy 0 <= successes <= observations.")
+
+
+def p_value(x1: int, n1: int, x2: int, n2: int) -> Optional[float]:
+    """Return a two-sided, pooled two-proportion z-test p-value."""
+    _validate_counts(x1, n1, x2, n2)
     if n1 == 0 or n2 == 0:
         return None
 
@@ -38,6 +42,45 @@ def p_value(x1: int, n1: int, x2: int, n2: int) -> Optional[float]:
     standard_error = math.sqrt(variance * (1 / n1 + 1 / n2))
     z_score = (x2 / n2 - x1 / n1) / standard_error
     return math.erfc(abs(z_score) / math.sqrt(2))
+
+
+def proportion_difference_ci(
+    x1: int, n1: int, x2: int, n2: int
+) -> Optional[Tuple[float, float]]:
+    """Return Newcombe's approximate 95% CI for rate B minus rate A."""
+    _validate_counts(x1, n1, x2, n2)
+    if n1 == 0 or n2 == 0:
+        return None
+
+    z_score = 1.96
+
+    def wilson_interval(successes: int, observations: int) -> Tuple[float, float]:
+        rate = successes / observations
+        z_squared = z_score * z_score
+        denominator = 1 + z_squared / observations
+        center = (rate + z_squared / (2 * observations)) / denominator
+        margin = (
+            z_score
+            * math.sqrt(
+                rate * (1 - rate) / observations
+                + z_squared / (4 * observations * observations)
+            )
+            / denominator
+        )
+        return center - margin, center + margin
+
+    rate_a = x1 / n1
+    rate_b = x2 / n2
+    lower_a, upper_a = wilson_interval(x1, n1)
+    lower_b, upper_b = wilson_interval(x2, n2)
+    difference = rate_b - rate_a
+    lower = difference - math.sqrt(
+        (rate_b - lower_b) ** 2 + (upper_a - rate_a) ** 2
+    )
+    upper = difference + math.sqrt(
+        (upper_b - rate_b) ** 2 + (rate_a - lower_a) ** 2
+    )
+    return max(-1.0, lower), min(1.0, upper)
 
 
 def biggest_funnel_drop(funnel: pd.DataFrame) -> Optional[Tuple[str, str, float]]:
