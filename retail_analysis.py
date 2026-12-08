@@ -1,11 +1,21 @@
 import json
+import os
+import shutil
 import sqlite3
+import tempfile
+import zipfile
 from pathlib import Path
+from pathlib import PurePosixPath
 from typing import Dict, Tuple
+from urllib.request import Request, urlopen
 
 import pandas as pd
 
 
+UCI_DOWNLOAD_URL = (
+    "https://archive.ics.uci.edu/static/public/502/online+retail+ii.zip"
+)
+WORKBOOK_FILENAME = "online_retail_II.xlsx"
 EXPECTED_COLUMNS = [
     "Invoice",
     "StockCode",
@@ -27,6 +37,50 @@ COLUMN_NAMES = {
     "Customer ID": "customer_id",
     "Country": "country",
 }
+
+
+def download_workbook(destination: Path) -> Path:
+    destination = Path(destination)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+
+    with tempfile.TemporaryDirectory(dir=destination.parent) as temporary_dir:
+        temporary_path = Path(temporary_dir)
+        archive_path = temporary_path / "uci_dataset.zip"
+        workbook_path = temporary_path / WORKBOOK_FILENAME
+        request = Request(
+            UCI_DOWNLOAD_URL,
+            headers={"User-Agent": "SpendSmart dashboard"},
+        )
+
+        with urlopen(request, timeout=120) as response:
+            with archive_path.open("wb") as archive_file:
+                shutil.copyfileobj(response, archive_file)
+
+        try:
+            with zipfile.ZipFile(archive_path) as archive:
+                workbook_members = [
+                    member
+                    for member in archive.infolist()
+                    if PurePosixPath(member.filename).name.casefold()
+                    == WORKBOOK_FILENAME.casefold()
+                ]
+                if len(workbook_members) != 1:
+                    raise ValueError(
+                        f"Expected one {WORKBOOK_FILENAME} in the UCI archive."
+                    )
+
+                with archive.open(workbook_members[0]) as source:
+                    with workbook_path.open("wb") as destination_file:
+                        shutil.copyfileobj(source, destination_file)
+        except zipfile.BadZipFile as error:
+            raise ValueError("The UCI download was not a valid ZIP archive.") from error
+
+        if not zipfile.is_zipfile(workbook_path):
+            raise ValueError("The downloaded file is not a valid Excel workbook.")
+
+        os.replace(workbook_path, destination)
+
+    return destination
 
 
 def read_workbook(path: Path) -> pd.DataFrame:

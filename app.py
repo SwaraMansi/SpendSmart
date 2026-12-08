@@ -7,7 +7,7 @@ import streamlit as st
 
 from analytics import biggest_funnel_drop, p_value, run_queries, target_segment
 from make_data import ensure_database
-from retail_analysis import load_transactions, run_retail_queries
+from retail_analysis import download_workbook, load_transactions, run_retail_queries
 
 
 PROJECT_DIR = Path(__file__).parent
@@ -499,10 +499,22 @@ with retail_tab:
         unsafe_allow_html=True,
     )
     if not WORKBOOK_PATH.exists():
-        st.error(
-            "Workbook not found. Place online_retail_II.xlsx in the project "
-            "data folder."
+        st.info(
+            "The UCI workbook is not bundled with this app. Download it from "
+            "UCI to enable real transaction analysis (about 44 MB)."
         )
+        if st.button(
+            "Download workbook from UCI",
+            type="primary",
+            key="download_uci_workbook",
+        ):
+            try:
+                with st.spinner("Downloading the Online Retail II workbook..."):
+                    download_workbook(WORKBOOK_PATH)
+                st.success("Workbook downloaded. Preparing the analysis...")
+                st.rerun()
+            except (OSError, ValueError) as error:
+                st.error(f"Could not download the UCI workbook: {error}")
     else:
         workbook_stat = WORKBOOK_PATH.stat()
         try:

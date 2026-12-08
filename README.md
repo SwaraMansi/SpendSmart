@@ -23,6 +23,7 @@ The datasets are stored in separate SQLite tables and are **never joined**. The 
 - Uses SQL to calculate each customer's total spend, distinct invoice count, last purchase date, and High/Medium/Low spend tier.
 - Summarizes customer counts and share of revenue by tier, plus monthly revenue. Monetary amounts are in GBP.
 - Shows the cleaning row counts, KPI cards, and interactive charts with hover details.
+- If the workbook is not present locally or on the host, offers to download it directly from the UCI repository.
 
 ## UCI Online Retail II dataset
 
@@ -49,7 +50,7 @@ Rules run sequentially across both sheets. A row removed by an earlier rule is n
 | Exact duplicate | 26,124 |
 | **Rows loaded into SQLite** | **779,425** |
 
-These counts are from the workbook used during development; the app reports counts for the workbook it loads. The source workbook is not committed to this repository. Download it from the UCI dataset page and place it at `data/online_retail_II.xlsx`.
+These counts are from the workbook used during development; the app reports counts for the workbook it loads. The source workbook is not committed to this repository. The app can download it on demand from UCI, or you can download it manually and place it at `data/online_retail_II.xlsx`.
 
 ### Attribution and license
 
@@ -57,20 +58,20 @@ Chen, D. (2012). *Online Retail II* [Dataset]. UCI Machine Learning Repository. 
 
 ## Run locally
 
-From the project directory, ensure the workbook is at `data/online_retail_II.xlsx`, then run:
+From the project directory, run:
 
 ```powershell
 python -m pip install -r requirements.txt
 streamlit run app.py
 ```
 
-The app automatically creates `spendsmart.db` with 500 seeded synthetic businesses if the `businesses` table is missing. You can also generate or recreate that table manually with `python make_data.py`. The first dashboard load imports and cleans the workbook into `retail_transactions`; that import is reused while the workbook file remains unchanged. To import the workbook from the command line and print the removal counts, run:
+The app automatically creates `spendsmart.db` with 500 seeded synthetic businesses if the `businesses` table is missing. You can also generate or recreate that table manually with `python make_data.py`. In the **Real transaction analysis** tab, choose **Download workbook from UCI** if the workbook is not already available. The first dashboard load imports and cleans it into `retail_transactions`; that import is reused while the workbook file remains unchanged. To import the workbook from the command line and print the removal counts, first download it from UCI to `data/online_retail_II.xlsx`, then run:
 
 ```powershell
 python retail_analysis.py
 ```
 
-`spendsmart.db` and `data/*.xlsx` are git-ignored; recreate the database with the commands above and obtain the workbook separately from UCI.
+`spendsmart.db` and `data/*.xlsx` are git-ignored. The dashboard can fetch the workbook on demand; the local command-line importer needs the workbook at the path above.
 
 ## Tests
 

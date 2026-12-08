@@ -1,8 +1,40 @@
+import io
 import sqlite3
+import zipfile
 
 import pandas as pd
 
-from retail_analysis import clean_transactions, run_retail_queries
+from retail_analysis import (
+    clean_transactions,
+    download_workbook,
+    run_retail_queries,
+)
+
+
+def test_download_workbook_extracts_excel_file(tmp_path, monkeypatch):
+    workbook_data = io.BytesIO()
+    with zipfile.ZipFile(workbook_data, "w") as workbook:
+        workbook.writestr("xl/workbook.xml", "<workbook />")
+
+    archive_data = io.BytesIO()
+    with zipfile.ZipFile(archive_data, "w") as archive:
+        archive.writestr(
+            "Online Retail II/online_retail_II.xlsx",
+            workbook_data.getvalue(),
+        )
+    archive_bytes = archive_data.getvalue()
+
+    def fake_urlopen(request, timeout):
+        assert timeout == 120
+        return io.BytesIO(archive_bytes)
+
+    monkeypatch.setattr("retail_analysis.urlopen", fake_urlopen)
+    destination = tmp_path / "data" / "online_retail_II.xlsx"
+
+    result = download_workbook(destination)
+
+    assert result == destination
+    assert zipfile.is_zipfile(destination)
 
 
 def test_clean_transactions_removes_each_excluded_row_once():
